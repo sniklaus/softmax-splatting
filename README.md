@@ -5,11 +5,6 @@ This is a reference implementation of the softmax splatting operator, which has 
 
 For our previous work on SepConv, see: https://github.com/sniklaus/revisiting-sepconv
 
-## setup
-The softmax splatting is implemented in CUDA using CuPy, which is why CuPy is a required dependency. It can be installed using `pip install cupy` or alternatively using one of the provided [binary packages](https://docs.cupy.dev/en/stable/install.html#installing-cupy) as outlined in the CuPy repository.
-
-If you plan to process videos, then please also make sure to have `pip install moviepy` installed.
-
 ## usage
 To run it on your own pair of frames, use the following command.
 

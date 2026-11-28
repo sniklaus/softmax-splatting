@@ -9,12 +9,12 @@ import sys
 import torch
 import typing
 
-import softsplat # the custom softmax splatting layer
+import softsplat_native # the native softmax splatting layer
 
 try:
-    from .correlation import correlation # the custom cost volume layer
+    from .correlation import correlation_native # the native cost volume layer
 except:
-    sys.path.insert(0, './correlation'); import correlation # you should consider upgrading python
+    sys.path.insert(0, './correlation'); import correlation_native # you should consider upgrading python
 # end
 
 ##########################################################
@@ -65,16 +65,18 @@ def read_flo(strFile):
 backwarp_tenGrid = {}
 
 def backwarp(tenIn, tenFlow):
-    if str(tenFlow.shape) not in backwarp_tenGrid:
+    objKey = (tenFlow.shape[2], tenFlow.shape[3], tenFlow.device, tenFlow.dtype)
+
+    if objKey not in backwarp_tenGrid:
         tenHor = torch.linspace(start=-1.0, end=1.0, steps=tenFlow.shape[3], dtype=tenFlow.dtype, device=tenFlow.device).view(1, 1, 1, -1).repeat(1, 1, tenFlow.shape[2], 1)
         tenVer = torch.linspace(start=-1.0, end=1.0, steps=tenFlow.shape[2], dtype=tenFlow.dtype, device=tenFlow.device).view(1, 1, -1, 1).repeat(1, 1, 1, tenFlow.shape[3])
 
-        backwarp_tenGrid[str(tenFlow.shape)] = torch.cat([tenHor, tenVer], 1).cuda()
+        backwarp_tenGrid[objKey] = torch.cat([tenHor, tenVer], 1).cuda()
     # end
 
     tenFlow = torch.cat([tenFlow[:, 0:1, :, :] / ((tenIn.shape[3] - 1.0) / 2.0), tenFlow[:, 1:2, :, :] / ((tenIn.shape[2] - 1.0) / 2.0)], 1)
 
-    return torch.nn.functional.grid_sample(input=tenIn, grid=(backwarp_tenGrid[str(tenFlow.shape)] + tenFlow).permute(0, 2, 3, 1), mode='bilinear', padding_mode='zeros', align_corners=True)
+    return torch.nn.functional.grid_sample(input=tenIn, grid=(backwarp_tenGrid[objKey] + tenFlow).permute(0, 2, 3, 1), mode='bilinear', padding_mode='zeros', align_corners=True)
 # end
 
 ##########################################################
@@ -168,14 +170,14 @@ class Flow(torch.nn.Module):
                 tenMain = None
 
                 if objPrevious is None:
-                    tenVolume = correlation.FunctionCorrelation(tenOne=tenOne, tenTwo=tenTwo)
+                    tenVolume = correlation_native.FunctionCorrelation(tenOne=tenOne, tenTwo=tenTwo)
 
                     tenMain = torch.cat([tenOne, tenVolume], 1)
 
                 elif objPrevious is not None:
                     tenForward = torch.nn.functional.interpolate(input=objPrevious['tenForward'], size=(intHeight, intWidth), mode='bilinear', align_corners=False) / float(objPrevious['tenForward'].shape[3]) * float(intWidth)
 
-                    tenVolume = correlation.FunctionCorrelation(tenOne=tenOne, tenTwo=backwarp(tenTwo, tenForward))
+                    tenVolume = correlation_native.FunctionCorrelation(tenOne=tenOne, tenTwo=backwarp(tenTwo, tenForward))
 
                     tenMain = torch.cat([tenOne, tenVolume, tenForward], 1)
 
@@ -432,8 +434,8 @@ class Synthesis(torch.nn.Module):
                     # end
 
                     tenOutput.append([self.netOne, self.netTwo, self.netThr][intLevel](torch.cat([
-                        softsplat.softsplat(tenIn=torch.cat([tenEncone[intLevel], tenMetricone], 1), tenFlow=tenForward, tenMetric=tenMetricone.neg().clip(-20.0, 20.0), strMode='soft'),
-                        softsplat.softsplat(tenIn=torch.cat([tenEnctwo[intLevel], tenMetrictwo], 1), tenFlow=tenBackward, tenMetric=tenMetrictwo.neg().clip(-20.0, 20.0), strMode='soft')
+                        softsplat_native.softsplat(tenIn=torch.cat([tenEncone[intLevel], tenMetricone], 1), tenFlow=tenForward, tenMetric=tenMetricone.neg().clip(-20.0, 20.0), strMode='soft'),
+                        softsplat_native.softsplat(tenIn=torch.cat([tenEnctwo[intLevel], tenMetrictwo], 1), tenFlow=tenBackward, tenMetric=tenMetrictwo.neg().clip(-20.0, 20.0), strMode='soft')
                     ], 1)))
                 # end
 
