@@ -254,11 +254,11 @@ def softsplat(tenIn:torch.Tensor, tenFlow:torch.Tensor, tenMetric:torch.Tensor, 
     assert(strMode.split('-')[0] in ['sum', 'avg', 'linear', 'soft'])
 
     if strMode == 'sum': assert(tenMetric is None)
-    if strMode == 'avg': assert(tenMetric is None)
+    if strMode.split('-')[0] == 'avg': assert(tenMetric is None)
     if strMode.split('-')[0] == 'linear': assert(tenMetric is not None)
     if strMode.split('-')[0] == 'soft': assert(tenMetric is not None)
 
-    if strMode == 'avg':
+    if strMode.split('-')[0] == 'avg':
         tenIn = torch.cat([tenIn, tenIn.new_ones([tenIn.shape[0], 1, tenIn.shape[2], tenIn.shape[3]])], 1)
 
     elif strMode.split('-')[0] == 'linear':
@@ -378,6 +378,7 @@ class softsplat_func(torch.autograd.Function):
     # end
 
     @staticmethod
+    @torch.autograd.function.once_differentiable
     @torch.amp.custom_bwd(device_type='cuda')
     def backward(self, tenOutgrad):
         tenIn, tenFlow = self.saved_tensors

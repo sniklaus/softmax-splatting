@@ -3,18 +3,19 @@
 import getopt
 import math
 import numpy
+import os
 import PIL
 import PIL.Image
 import sys
 import torch
 import typing
 
-import softsplat_native # the native softmax splatting layer
+import softsplat_native as softsplat # the custom softmax splatting layer
 
 try:
-    from .correlation import correlation_native # the native cost volume layer
-except:
-    sys.path.insert(0, './correlation'); import correlation_native # you should consider upgrading python
+    from .correlation import correlation_native as correlation # the native cost volume layer
+except ImportError:
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'correlation')); import correlation_native as correlation # you should consider upgrading python
 # end
 
 ##########################################################
@@ -170,14 +171,14 @@ class Flow(torch.nn.Module):
                 tenMain = None
 
                 if objPrevious is None:
-                    tenVolume = correlation_native.FunctionCorrelation(tenOne=tenOne, tenTwo=tenTwo)
+                    tenVolume = correlation.FunctionCorrelation(tenOne=tenOne, tenTwo=tenTwo)
 
                     tenMain = torch.cat([tenOne, tenVolume], 1)
 
                 elif objPrevious is not None:
                     tenForward = torch.nn.functional.interpolate(input=objPrevious['tenForward'], size=(intHeight, intWidth), mode='bilinear', align_corners=False) / float(objPrevious['tenForward'].shape[3]) * float(intWidth)
 
-                    tenVolume = correlation_native.FunctionCorrelation(tenOne=tenOne, tenTwo=backwarp(tenTwo, tenForward))
+                    tenVolume = correlation.FunctionCorrelation(tenOne=tenOne, tenTwo=backwarp(tenTwo, tenForward))
 
                     tenMain = torch.cat([tenOne, tenVolume, tenForward], 1)
 
@@ -434,8 +435,8 @@ class Synthesis(torch.nn.Module):
                     # end
 
                     tenOutput.append([self.netOne, self.netTwo, self.netThr][intLevel](torch.cat([
-                        softsplat_native.softsplat(tenIn=torch.cat([tenEncone[intLevel], tenMetricone], 1), tenFlow=tenForward, tenMetric=tenMetricone.neg().clip(-20.0, 20.0), strMode='soft'),
-                        softsplat_native.softsplat(tenIn=torch.cat([tenEnctwo[intLevel], tenMetrictwo], 1), tenFlow=tenBackward, tenMetric=tenMetrictwo.neg().clip(-20.0, 20.0), strMode='soft')
+                        softsplat.softsplat(tenIn=torch.cat([tenEncone[intLevel], tenMetricone], 1), tenFlow=tenForward, tenMetric=tenMetricone.neg().clip(-20.0, 20.0), strMode='soft'),
+                        softsplat.softsplat(tenIn=torch.cat([tenEnctwo[intLevel], tenMetrictwo], 1), tenFlow=tenBackward, tenMetric=tenMetrictwo.neg().clip(-20.0, 20.0), strMode='soft')
                     ], 1)))
                 # end
 
@@ -557,7 +558,7 @@ class Network(torch.nn.Module):
 
         self.netSynthesis = Synthesis()
 
-        self.load_state_dict({strKey.replace('module', 'net'): tenWeight for strKey, tenWeight in torch.hub.load_state_dict_from_url(url='http://content.sniklaus.com/softsplat/network-' + args_strModel + '.pytorch', file_name='softsplat-' + args_strModel).items()})
+        self.load_state_dict({strKey.replace('module', 'net'): tenWeight for strKey, tenWeight in torch.hub.load_state_dict_from_url(url='https://content.sniklaus.com/softsplat/network-' + args_strModel + '.pytorch', file_name='softsplat-' + args_strModel, weights_only=True).items()})
     # end
 
     def forward(self, tenOne, tenTwo, fltTimes):
@@ -610,8 +611,8 @@ def estimate(tenOne, tenTwo, fltTimes):
 
 if __name__ == '__main__':
     if args_strOut.split('.')[-1] in ['bmp', 'jpg', 'jpeg', 'png']:
-        tenOne = torch.FloatTensor(numpy.ascontiguousarray(numpy.array(PIL.Image.open(args_strOne))[:, :, ::-1].transpose(2, 0, 1).astype(numpy.float32) * (1.0 / 255.0)))
-        tenTwo = torch.FloatTensor(numpy.ascontiguousarray(numpy.array(PIL.Image.open(args_strTwo))[:, :, ::-1].transpose(2, 0, 1).astype(numpy.float32) * (1.0 / 255.0)))
+        tenOne = torch.FloatTensor(numpy.ascontiguousarray(numpy.array(PIL.Image.open(args_strOne).convert('RGB'))[:, :, ::-1].transpose(2, 0, 1).astype(numpy.float32) * (1.0 / 255.0)))
+        tenTwo = torch.FloatTensor(numpy.ascontiguousarray(numpy.array(PIL.Image.open(args_strTwo).convert('RGB'))[:, :, ::-1].transpose(2, 0, 1).astype(numpy.float32) * (1.0 / 255.0)))
 
         tenOutput = estimate(tenOne, tenTwo, [0.5])[0]
 

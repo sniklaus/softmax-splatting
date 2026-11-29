@@ -32,7 +32,7 @@ import torch
 
 import run
 
-import softsplat # the custom softmax splatting layer
+import softsplat_native as softsplat # the custom softmax splatting layer
 
 ##########################################################
 
