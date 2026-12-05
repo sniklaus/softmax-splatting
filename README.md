@@ -62,6 +62,10 @@ for intTime, fltTime in enumerate(numpy.linspace(0.0, 1.0, 11).tolist()):
 # end
 ```
 
+## stable softmax splatting
+
+Please see `softsplat_stable.py` for a version of softmax splatting as described in Section 5 of "Splatting-based Synthesis for Video Frame Interpolation" that is numerically more stable. Personally, that version is the one that I would be using for future projects but note that the implementation is vibe coded though it appears sound to me.
+
 ## xiph
 In our paper, we propose to use 4K video clips from Xiph to evaluate video frame interpolation on high-resolution footage. Please see the supplementary `benchmark_xiph.py` on how to reproduce the shown metrics.
 
